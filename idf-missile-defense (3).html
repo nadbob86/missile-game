@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>חץ ומגן</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{width:100%;height:100%;overflow:hidden;background:#050508}
+body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-family:'Press Start 2P',monospace;background:#050508}
+#gw{position:relative;width:100%;max-width:800px;height:100dvh;display:flex;flex-direction:column}
+#gt{text-align:center;color:#00ff88;font-size:clamp(10px,3vw,20px);padding:4px 0 2px;text-shadow:0 0 20px #00ff88;letter-spacing:2px;flex-shrink:0}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:rgba(0,255,136,.07);border:2px solid #00ff88;border-bottom:none;color:#00ff88;font-size:clamp(5px,1.8vw,8px);flex-shrink:0;gap:4px;flex-wrap:wrap}
+#hud span{white-space:nowrap}
+#canvas-wrap{position:relative;flex:1;min-height:0;overflow:hidden;border:2px solid #00ff88;box-shadow:0 0 30px rgba(0,255,136,.2)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#pbar{display:flex;justify-content:center;gap:8px;padding:4px 6px;background:rgba(0,255,136,.04);border:2px solid #00ff88;border-top:none;font-size:clamp(5px,1.6vw,7px);color:#00ff88;flex-shrink:0;flex-wrap:wrap}
+.ps{display:flex;align-items:center;gap:3px;opacity:.35;transition:opacity .3s}
+.ps.on{opacity:1;animation:glow .8s infinite alternate}
+@keyframes glow{from{text-shadow:0 0 4px #00ff88}to{text-shadow:0 0 14px #00ff88,0 0 28px #00ff44}}
+/* Mobile controls */
+#mctl{display:none;flex-shrink:0;height:90px;background:rgba(0,0,0,.6);border-top:1px solid #00ff8844;user-select:none;-webkit-user-select:none}
+#mctl.show{display:flex;align-items:stretch}
+.mbtn{flex:1;display:flex;align-items:center;justify-content:center;font-size:28px;color:#00ff88;border:none;background:transparent;cursor:pointer;active:background:rgba(0,255,136,.15);border-right:1px solid #00ff8822;-webkit-user-select:none;user-select:none;touch-action:none}
+.mbtn:last-child{border-right:none}
+.mbtn.fire-btn{flex:1.4;font-size:36px}
+.mbtn:active{background:rgba(0,255,136,.15)}
+/* Overlay */
+#ov{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.9);color:#00ff88;z-index:10;gap:10px;padding:16px;overflow-y:auto}
+#ov h1{font-size:clamp(12px,4vw,20px);text-shadow:0 0 30px #00ff88;animation:flicker 3s infinite;text-align:center}
+@keyframes flicker{0%,100%{opacity:1}91%{opacity:1}93%{opacity:.2}95%{opacity:1}97%{opacity:.5}99%{opacity:1}}
+#ov p{font-size:clamp(5px,2vw,7px);color:#aaffcc;text-align:center;line-height:2.2;max-width:500px}
+#sb,.dbtn{padding:10px 18px;background:transparent;border:3px solid #00ff88;color:#00ff88;font-family:'Press Start 2P',monospace;font-size:clamp(8px,2.2vw,10px);cursor:pointer;transition:all .15s;touch-action:manipulation;text-align:center;line-height:1.8}
+#sb:hover,#sb:active,.dbtn:hover,.dbtn:active{filter:brightness(1.3);background:rgba(255,255,255,.08);box-shadow:0 0 20px currentColor}
+.dbtn span{font-size:clamp(5px,1.5vw,7px);opacity:.8;display:block}
+#sb:hover,#sb:active{background:#00ff88;color:#000;box-shadow:0 0 25px #00ff88}
+.sl{position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.06) 2px,rgba(0,0,0,.06) 4px);pointer-events:none;z-index:1}
+</style>
+</head>
+<body>
+<div id="gw">
+  <div id="gt">🛡️ חץ ומגן 🛡️</div>
+  <div id="hud">
+    <span>ניקוד: <span id="sc">0</span></span>
+    <span id="diff-lbl" style="opacity:.7"></span>
+    <span>🚀 <span id="mc">0</span></span>
+    <span>🔥 רצף: <span id="cb">x1</span></span>
+    <span>גל: <span id="wv">1</span></span>
+    <span>חיים: <span id="lv">❤❤❤❤❤</span></span>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="canvas" width="800" height="500"></canvas>
+    <div class="sl"></div>
+    <div id="ov">
+      <h1>חץ ומגן 🇮🇱</h1>
+      <p style="font-size:clamp(5px,1.8vw,7px);color:#aaffcc;text-align:center;line-height:2">
+      ← → לזוז &nbsp;|&nbsp; SPACE לירות &nbsp;|&nbsp; עבור על פריטים לאסוף<br>
+      😊 סמיילי = ❤ חיים &nbsp;|&nbsp; 💥 פצצה = 5 רסיסים &nbsp;|&nbsp; 🪖 אירני = 4 פגיעות<br>
+      🛡️🎯❄️🔥💣⚡🐢🎖️ – פריטי כוח נופלים מטילים</p>
+      <p style="font-size:clamp(7px,2vw,10px);color:#ffd700;margin:4px 0 8px">בחר רמת קושי:</p>
+      <div id="diff-btns" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="dbtn" onclick="startGame('easy')"   style="border-color:#44ff88;color:#44ff88">🟢 קל<br><span>❤×7 | איטי</span></button>
+        <button class="dbtn" onclick="startGame('normal')" style="border-color:#ffff44;color:#ffff44">🟡 בינוני<br><span>❤×5 | רגיל</span></button>
+        <button class="dbtn" onclick="startGame('hard')"   style="border-color:#ff8800;color:#ff8800">🟠 קשה<br><span>❤×3 | מהיר</span></button>
+        <button class="dbtn" onclick="startGame('insane')" style="border-color:#ff2222;color:#ff2222">🔴 מטורף<br><span>❤×1 | כאוס</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="pbar">
+    <div class="ps" id="ps-shield">🛡️<span id="t-shield">--</span></div>
+    <div class="ps" id="ps-double">🎯<span id="t-double">--</span></div>
+    <div class="ps" id="ps-freeze">❄️<span id="t-freeze">--</span></div>
+    <div class="ps" id="ps-rapid">🔥<span id="t-rapid">--</span></div>
+    <div class="ps" id="ps-laser">⚡<span id="t-laser">--</span></div>
+    <div class="ps" id="ps-slow">🐢<span id="t-slow">--</span></div>
+    <div class="ps" id="ps-matkhal">🎖️<span id="t-matkhal">--</span></div>
+    <div class="ps" id="ps-slow">🐢 האטה: <span id="t-slow">--</span></div>
+    <div class="ps" id="ps-matkhal">🎖️ מטכ"ל: <span id="t-matkhal">--</span></div>
+  </div>
+  <!-- Mobile controls -->
+  <div id="mctl">
+    <button class="mbtn" id="btn-left" ontouchstart="mPress('ArrowLeft')" ontouchend="mRelease('ArrowLeft')" onmousedown="mPress('ArrowLeft')" onmouseup="mRelease('ArrowLeft')">◀</button>
+    <button class="mbtn fire-btn" id="btn-fire" ontouchstart="mPress('shoot')" ontouchend="mRelease('shoot')" onmousedown="mPress('shoot')" onmouseup="mRelease('shoot')">🔥</button>
+    <button class="mbtn" id="btn-right" ontouchstart="mPress('ArrowRight')" ontouchend="mRelease('ArrowRight')" onmousedown="mPress('ArrowRight')" onmouseup="mRelease('ArrowRight')">▶</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = 800, H = 500; // logical size always 800x500
+canvas.width = W; canvas.height = H;
+const GY = H - 45; // ground y
+
+// Responsive canvas scaling
+function resizeCanvas(){
+  const wrap = document.getElementById('canvas-wrap');
+  const ww = wrap.clientWidth, wh = wrap.clientHeight;
+  const scale = Math.min(ww/W, wh/H);
+  canvas.style.width = (W*scale)+'px';
+  canvas.style.height = (H*scale)+'px';
+  canvas.style.display = 'block';
+  canvas.style.margin = 'auto';
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// Show mobile controls on touch devices
+function isTouchDevice(){ return ('ontouchstart' in window) || navigator.maxTouchPoints>0; }
+if(isTouchDevice()){
+  document.getElementById('mctl').classList.add('show');
+}
+
+// Mobile button helpers
+function mPress(k){ initAC(); keys[k]=true; }
+function mRelease(k){ keys[k]=false; }
+
+let G = {}, keys = {}, raf;
+
+// ===== AUDIO =====
+let AC = null;
+function initAC(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); }
+function snd(type){
+  if(!AC) return;
+  try{
+    const t = AC.currentTime;
+    const mg = AC.createGain(); mg.gain.value = 0.18; mg.connect(AC.destination);
+    switch(type){
+      case 'shoot':{
+        const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+        o.frequency.setValueAtTime(900,t); o.frequency.exponentialRampToValueAtTime(200,t+.07);
+        g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(.001,t+.08);
+        o.start(t); o.stop(t+.08); break;
+      }
+      case 'explode':{
+        const buf=AC.createBuffer(1,AC.sampleRate*.25,AC.sampleRate);
+        const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.4);
+        const s=AC.createBufferSource(),f=AC.createBiquadFilter();
+        f.type='lowpass'; f.frequency.value=700; s.buffer=buf; s.connect(f); f.connect(mg); s.start(t); break;
+      }
+      case 'bigexplode':{
+        const buf=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);
+        const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,.7);
+        const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g2=AC.createGain();
+        f.type='lowpass'; f.frequency.value=350; g2.gain.value=1.6;
+        s.buffer=buf; s.connect(f); f.connect(g2); g2.connect(mg); s.start(t); break;
+      }
+      case 'powerup':{
+        [523,659,784,1047].forEach((fr,i)=>{
+          const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+          o.type='sine'; o.frequency.value=fr;
+          g.gain.setValueAtTime(0,t+i*.07); g.gain.linearRampToValueAtTime(.7,t+i*.07+.04); g.gain.linearRampToValueAtTime(0,t+i*.07+.12);
+          o.start(t); o.stop(t+.5);
+        }); break;
+      }
+      case 'hit':{
+        const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+        o.type='sawtooth'; o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(50,t+.22);
+        g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(.001,t+.25);
+        o.start(t); o.stop(t+.25); break;
+      }
+      case 'combo':{
+        const freqs=[440,550,660,880,1100]; const lv=Math.min(4,(G.combo||1)-2);
+        const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+        o.type='square'; o.frequency.value=freqs[Math.max(0,lv)]||440;
+        g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+.14);
+        o.start(t); o.stop(t+.14); break;
+      }
+      case 'wave':{
+        [330,440,550,440,550,660].forEach((fr,i)=>{
+          const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+          o.type='square'; o.frequency.value=fr;
+          g.gain.setValueAtTime(0,t+i*.06); g.gain.linearRampToValueAtTime(.45,t+i*.06+.03); g.gain.linearRampToValueAtTime(0,t+i*.06+.09);
+          o.start(t); o.stop(t+.5);
+        }); break;
+      }
+      case 'freeze':{
+        const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+        o.type='sine'; o.frequency.setValueAtTime(2200,t); o.frequency.exponentialRampToValueAtTime(350,t+.4);
+        g.gain.setValueAtTime(.8,t); g.gain.exponentialRampToValueAtTime(.001,t+.4);
+        o.start(t); o.stop(t+.4); break;
+      }
+      case 'bomb':{
+        [80,55,35].forEach((fr,i)=>{
+          const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+          o.type='sawtooth'; o.frequency.setValueAtTime(fr,t+i*.06);
+          g.gain.setValueAtTime(1.3,t+i*.06); g.gain.exponentialRampToValueAtTime(.001,t+.9);
+          o.start(t+i*.06); o.stop(t+.95);
+        }); break;
+      }
+      case 'life':{
+        [523,784,1047,1568].forEach((fr,i)=>{
+          const o=AC.createOscillator(),g=AC.createGain(); o.connect(g); g.connect(mg);
+          o.type='sine'; o.frequency.value=fr;
+          g.gain.setValueAtTime(0,t+i*.08); g.gain.linearRampToValueAtTime(.9,t+i*.08+.05); g.gain.linearRampToValueAtTime(0,t+i*.08+.15);
+          o.start(t); o.stop(t+.7);
+        }); break;
+      }
+    }
+  }catch(e){}
+}
+
+// ===== SOLDIER =====
+function drawSoldier(sx, hasShield, frame, hitFlash){
+  const S=3, by=GY;
+  const ol='#6b7d30', dk='#4a5a1e', sk='#c8a97a', bt='#2a2a18', gn='#778899', gl='#aabbcc';
+  // boots
+  ctx.fillStyle=bt;
+  ctx.fillRect(sx+3*S, by-S+(frame?-1:0), 2*S, S);
+  ctx.fillRect(sx+6*S, by-S+(frame?1:0), 2*S, S);
+  // trousers
+  ctx.fillStyle=dk;
+  ctx.fillRect(sx+3*S, by-3*S, 2*S, 2*S);
+  ctx.fillRect(sx+6*S, by-3*S, 2*S, 2*S);
+  // torso
+  ctx.fillStyle=ol; ctx.fillRect(sx+2*S, by-6*S, 7*S, 3*S);
+  ctx.fillStyle=dk; ctx.fillRect(sx+3*S, by-6*S, S, S); ctx.fillRect(sx+7*S, by-6*S, S, S);
+  // arms
+  ctx.fillStyle=sk; ctx.fillRect(sx+S, by-6*S, S, 2*S); ctx.fillRect(sx+9*S, by-6*S, S, 2*S);
+  ctx.fillStyle=gn; ctx.fillRect(sx, by-7*S, S, 3*S);
+  // face
+  ctx.fillStyle=sk; ctx.fillRect(sx+4*S, by-9*S, 3*S, 3*S);
+  ctx.fillStyle='#111'; ctx.fillRect(sx+4*S, by-8*S, S, S); ctx.fillRect(sx+6*S, by-8*S, S, S);
+  // helmet
+  ctx.fillStyle=dk; ctx.fillRect(sx+2*S, by-12*S, 7*S, 3*S);
+  ctx.fillStyle=ol; ctx.fillRect(sx+3*S, by-12*S, 5*S, 2*S);
+  ctx.fillStyle='#3a4a18'; ctx.fillRect(sx+2*S, by-10*S, S, S); ctx.fillRect(sx+8*S, by-10*S, S, S);
+  // launcher
+  ctx.fillStyle=gn; ctx.fillRect(sx+5*S, by-16*S, 2*S, 5*S);
+  ctx.fillStyle=gl; ctx.fillRect(sx+5*S, by-17*S, 4*S, S);
+  ctx.fillStyle='#667788'; ctx.fillRect(sx+4*S, by-14*S, S, 2*S);
+  // hit flash
+  if(hitFlash>0){
+    ctx.save(); ctx.globalAlpha=hitFlash*.65; ctx.fillStyle='#ff2200';
+    ctx.fillRect(sx, by-17*S, 11*S, 17*S); ctx.restore();
+  }
+  // shield
+  if(hasShield){
+    ctx.save();
+    const p=.4+Math.sin(Date.now()*.008)*.2;
+    ctx.strokeStyle='rgba(0,200,255,'+p+')'; ctx.lineWidth=3;
+    ctx.shadowBlur=18; ctx.shadowColor='#00ccff';
+    ctx.beginPath(); ctx.ellipse(sx+5.5*S, by-8*S, 32, 38, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=.06; ctx.fillStyle='#00ccff';
+    ctx.beginPath(); ctx.ellipse(sx+5.5*S, by-8*S, 32, 38, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ===== MISSILES =====
+function flm(){ return 'rgba(255,'+(80+Math.random()*140|0)+',0,'+(0.7+Math.random()*.3)+')'; }
+
+function drawMissile(m){
+  if(m.frozen){
+    ctx.save(); ctx.globalAlpha=.82;
+    ctx.fillStyle='rgba(160,230,255,.55)'; ctx.fillRect(m.x-11,m.y-18,22,34);
+    ctx.strokeStyle='#aaeeff'; ctx.lineWidth=2; ctx.strokeRect(m.x-11,m.y-18,22,34);
+    ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#fff'; ctx.fillText('❄',m.x,m.y);
+    ctx.restore(); return;
+  }
+  ctx.save(); ctx.translate(m.x,m.y);
+  const T=Date.now();
+  switch(m.type){
+    case 'basic':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#cc2222'; ctx.fillRect(-4,-14,8,22);
+      ctx.fillStyle='#ff8800'; ctx.fillRect(-3,8,6,7);
+      ctx.fillStyle='#ffdd00'; ctx.beginPath(); ctx.moveTo(-4,-14); ctx.lineTo(0,-22); ctx.lineTo(4,-14); ctx.fill();
+      ctx.fillStyle='#888'; ctx.fillRect(-5,5,3,4); ctx.fillRect(2,5,3,4);
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-3,15); ctx.lineTo(0,15+Math.random()*9); ctx.lineTo(3,15); ctx.fill();
+      break;
+    case 'fast':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#9900cc'; ctx.fillRect(-3,-20,6,28);
+      ctx.fillStyle='#dd66ff'; ctx.beginPath(); ctx.moveTo(-3,-20); ctx.lineTo(0,-28); ctx.lineTo(3,-20); ctx.fill();
+      for(let i=0;i<5;i++){ ctx.fillStyle='rgba(180,0,255,'+(0.3-i*.05)+')'; ctx.fillRect(-2,8+i*5,4,4); }
+      ctx.fillStyle='#ff00ff'; ctx.fillRect(-5,5,2,3); ctx.fillRect(3,5,2,3);
+      break;
+    case 'cluster':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#cc4400'; ctx.fillRect(-7,-16,14,26);
+      ctx.fillStyle='#ff8800'; ctx.fillRect(-5,-18,10,4);
+      for(let i=0;i<4;i++){ ctx.fillStyle=i%2===0?'#ffcc00':'#cc4400'; ctx.fillRect(-7,-4+i*6,14,5); }
+      ctx.fillStyle='#666'; ctx.fillRect(-8,2,2,8); ctx.fillRect(6,2,2,8);
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-5,10); ctx.lineTo(0,10+Math.random()*8); ctx.lineTo(5,10); ctx.fill();
+      break;
+    case 'zigzag':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#0088cc'; ctx.fillRect(-5,-13,10,22);
+      ctx.fillStyle='#00ccff'; ctx.beginPath(); ctx.moveTo(-5,-13); ctx.lineTo(0,-20); ctx.lineTo(5,-13); ctx.fill();
+      ctx.fillStyle='#ffff00';
+      ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(-4,0); ctx.lineTo(1,0); ctx.lineTo(-3,11); ctx.lineTo(4,0); ctx.lineTo(-1,0); ctx.fill();
+      ctx.shadowBlur=8; ctx.shadowColor='#00ffff';
+      break;
+    case 'splitter':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#cc0066'; ctx.fillRect(-8,-14,16,24);
+      ctx.fillStyle='#ff44aa'; ctx.beginPath(); ctx.moveTo(-8,-14); ctx.lineTo(0,-22); ctx.lineTo(8,-14); ctx.fill();
+      ctx.strokeStyle='#ffbbdd'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,-10); ctx.lineTo(0,10); ctx.stroke();
+      ctx.fillStyle='#ffbbdd'; ctx.beginPath(); ctx.moveTo(-4,-10); ctx.lineTo(0,-16); ctx.lineTo(4,-10); ctx.fill();
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-5,10); ctx.lineTo(0,10+Math.random()*7); ctx.lineTo(5,10); ctx.fill();
+      break;
+    case 'stealth':
+      ctx.globalAlpha=.25+Math.abs(Math.sin(T*.003))*.45;
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#223344'; ctx.fillRect(-4,-16,8,24);
+      ctx.fillStyle='#445566'; ctx.beginPath(); ctx.moveTo(-4,-16); ctx.lineTo(0,-24); ctx.lineTo(4,-16); ctx.fill();
+      ctx.fillStyle='#ff4400'; ctx.beginPath(); ctx.arc(0,-8,2,0,Math.PI*2); ctx.fill();
+      break;
+    case 'mirror':
+      ctx.rotate(Math.PI/2+(m.bAngle||0));
+      ctx.fillStyle='#aabbcc'; ctx.fillRect(-4,-14,8,22);
+      ctx.fillStyle='#ddeeff'; ctx.beginPath(); ctx.moveTo(-4,-14); ctx.lineTo(0,-21); ctx.lineTo(4,-14); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.6)'; ctx.fillRect(-2,-10,2,14);
+      ctx.fillStyle='#8899aa'; ctx.fillRect(-5,5,2,5); ctx.fillRect(3,5,2,5);
+      ctx.shadowBlur=6; ctx.shadowColor='#aaddff';
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-3,15); ctx.lineTo(0,15+Math.random()*8); ctx.lineTo(3,15); ctx.fill();
+      break;
+    case 'tank':
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle='#336600'; ctx.fillRect(-9,-18,18,30);
+      ctx.fillStyle='#448800'; ctx.fillRect(-7,-20,14,4);
+      for(let i=0;i<3;i++){ ctx.fillStyle=i%2===0?'#224400':'#336600'; ctx.fillRect(-9,-6+i*8,18,7); }
+      ctx.fillStyle='#888'; ctx.fillRect(-10,2,2,10); ctx.fillRect(8,2,2,10);
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-6,12); ctx.lineTo(0,12+Math.random()*10); ctx.lineTo(6,12); ctx.fill();
+      break;
+    case 'smiley':
+      ctx.shadowBlur=20; ctx.shadowColor='#ffff00';
+      ctx.fillStyle='#ffee00'; ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000';
+      ctx.beginPath(); ctx.arc(-5,-4,3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(5,-4,3,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#000'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,2,8,.2,Math.PI-.2); ctx.stroke();
+      if(Math.floor(T/300)%2===0){ ctx.fillStyle='#fff'; ctx.font='10px serif'; ctx.textAlign='center'; ctx.fillText('★',18,-12); ctx.fillText('★',-22,-8); }
+      break;
+    case 'splitbomb':
+      ctx.rotate(Math.PI/2);
+      ctx.shadowBlur=10+Math.sin(T*.01)*6; ctx.shadowColor='#ff6600';
+      ctx.fillStyle='#cc3300'; ctx.fillRect(-7,-16,14,26);
+      ctx.fillStyle='#ff6600'; ctx.fillRect(-5,-18,10,4);
+      for(let i=0;i<3;i++){ ctx.fillStyle=i%2===0?'#ff8800':'#cc3300'; ctx.fillRect(-7,-4+i*7,14,6); }
+      ctx.font='bold 11px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff'; ctx.fillText('💀',0,0);
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-5,10); ctx.lineTo(0,10+Math.random()*9); ctx.lineTo(5,10); ctx.fill();
+      break;
+    case 'iranian': {
+      // Draw missile body (vertical, pointing up — no rotate needed)
+      ctx.shadowBlur=12; ctx.shadowColor='#44ff44';
+      // Body
+      ctx.fillStyle='#1e4010'; ctx.fillRect(-8,-22,16,38);
+      // Nose cone
+      ctx.fillStyle='#2d5a18'; ctx.beginPath(); ctx.moveTo(-8,-22); ctx.lineTo(0,-36); ctx.lineTo(8,-22); ctx.fill();
+      ctx.shadowBlur=0;
+      // Iran flag stripes
+      ctx.fillStyle='#009900'; ctx.fillRect(-8,-10,16,5);
+      ctx.fillStyle='#eeeeee'; ctx.fillRect(-8,-5,16,5);
+      ctx.fillStyle='#cc0000'; ctx.fillRect(-8,0,16,5);
+      // Fins at bottom
+      ctx.fillStyle='#1a3a0a';
+      ctx.beginPath(); ctx.moveTo(-8,14); ctx.lineTo(-15,24); ctx.lineTo(-8,24); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(8,14); ctx.lineTo(15,24); ctx.lineTo(8,24); ctx.fill();
+      // Flame
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-6,24); ctx.lineTo(0,24+Math.random()*14); ctx.lineTo(6,24); ctx.fill();
+
+      // === FUNNY RIDER sitting on top of missile ===
+      const bob2 = Math.sin(T*0.009)*3;
+      // Legs dangling on both sides (sitting on missile)
+      ctx.fillStyle='#2a2a60';
+      ctx.fillRect(-12,-28+bob2,5,10);  // left leg hanging
+      ctx.fillRect(7,-28+bob2,5,10);    // right leg hanging
+      // Shoes flapping
+      ctx.fillStyle='#111';
+      ctx.fillRect(-13,-19+bob2,6,3);
+      ctx.fillRect(7,-19+bob2,6,3);
+      // Torso — beige Ahmadinejad jacket
+      ctx.fillStyle='#c8b870';
+      ctx.fillRect(-7,-42+bob2,14,14);
+      // Left arm holding on tight
+      ctx.fillStyle='#d4a074';
+      ctx.fillRect(-11,-40+bob2,5,7);
+      // Right arm raised triumphantly!
+      ctx.fillRect(6,-50+bob2,5,10);
+      ctx.fillRect(6,-53+bob2,5,5); // fist
+      // Head (above missile tip area)
+      ctx.fillStyle='#d4a074';
+      ctx.fillRect(-5,-54+bob2,10,10);
+      // Eyes — crazy determined
+      ctx.fillStyle='#111';
+      ctx.fillRect(-4,-52+bob2,2,2);
+      ctx.fillRect(2,-52+bob2,2,2);
+      // Big angry eyebrows
+      ctx.fillStyle='#222';
+      ctx.fillRect(-5,-55+bob2,4,2);
+      ctx.fillRect(1,-55+bob2,4,2);
+      // GIANT beard — the iconic full black beard
+      ctx.fillStyle='#0a0a0a';
+      ctx.fillRect(-5,-50+bob2,10,6);  // beard body
+      ctx.fillRect(-6,-49+bob2,2,4);   // left side
+      ctx.fillRect(4,-49+bob2,2,4);    // right side
+      ctx.fillRect(-4,-45+bob2,8,3);   // beard bottom wispy
+      // Turban — black with bump
+      ctx.fillStyle='#050510';
+      ctx.fillRect(-6,-58+bob2,12,5);
+      ctx.fillRect(-5,-62+bob2,10,4);
+      ctx.fillRect(-3,-65+bob2,6,3);
+      // Little Iran flag in raised hand
+      ctx.fillStyle='#444'; ctx.fillRect(10,-60+bob2,2,12);
+      ctx.fillStyle='#009900'; ctx.fillRect(12,-60+bob2,8,4);
+      ctx.fillStyle='#ffffff'; ctx.fillRect(12,-56+bob2,8,4);
+      ctx.fillStyle='#cc0000'; ctx.fillRect(12,-52+bob2,8,4);
+      // Speech bubble alternating between slogans
+      const phrase = Math.floor(T/800)%3;
+      const bubbleTxt = phrase===0?'אללה אכבר!':phrase===1?'מוות לישראל':'ביי ביי ✈️';
+      ctx.save();
+      ctx.fillStyle='rgba(255,255,240,0.95)';
+      const bw2=phrase===2?52:62;
+      ctx.beginPath(); ctx.roundRect(-bw2/2,-82+bob2,bw2,16,4); ctx.fill();
+      ctx.strokeStyle='#888'; ctx.lineWidth=1; ctx.stroke();
+      // bubble tail pointing down-right toward head
+      ctx.fillStyle='rgba(255,255,240,0.95)';
+      ctx.beginPath(); ctx.moveTo(0,-66+bob2); ctx.lineTo(8,-66+bob2); ctx.lineTo(4,-74+bob2); ctx.fill();
+      ctx.fillStyle='#111'; ctx.font='bold 7px Arial';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(bubbleTxt, 0,-74+bob2);
+      ctx.restore();
+      break;
+    }
+    // 🕵️ SPY DRONE — flat, horizontal, silently gliding
+    case 'drone': {
+      // No rotation needed — already horizontal drone shape
+      ctx.shadowBlur=8; ctx.shadowColor='#00ffff';
+      ctx.fillStyle='#112233'; ctx.fillRect(-22,-4,44,8); // fuselage
+      ctx.fillStyle='#1a3344'; ctx.fillRect(-30,-2,8,4);  // left wing
+      ctx.fillRect(22,-2,8,4);   // right wing
+      ctx.fillRect(-4,-8,8,4);   // tail fin
+      ctx.fillStyle='#00ffff'; ctx.fillRect(-18,0,4,3);   // left engine glow
+      ctx.fillRect(14,0,4,3);    // right engine glow
+      ctx.fillStyle='#ff0000';
+      if(Math.floor(T/200)%2===0) ctx.beginPath(), ctx.arc(0,-1,2,0,Math.PI*2), ctx.fill(); // blink
+      // "Shhh" speech bubble
+      if(Math.floor(T/700)%2===0){
+        ctx.fillStyle='rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.roundRect(-18,-24,36,14,3); ctx.fill();
+        ctx.fillStyle='#111'; ctx.font='bold 7px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText('שש... שקט',0,-17);
+      }
+      ctx.fillStyle=flm(); // engine trails
+      ctx.beginPath(); ctx.moveTo(-30,-1); ctx.lineTo(-36,-1+Math.random()*4-2); ctx.lineTo(-30,3); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(30,-1); ctx.lineTo(36,-1+Math.random()*4-2); ctx.lineTo(30,3); ctx.fill();
+      break;
+    }
+    // 🏀 BOUNCY BALL — literally a bouncing ball with a face
+    case 'bouncy': {
+      const bounce = Math.abs(Math.sin(T*0.015))*30;
+      ctx.translate(0, -bounce);
+      ctx.shadowBlur=15; ctx.shadowColor='#ff8800';
+      // Ball
+      ctx.fillStyle='#ff6600'; ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ff8800'; ctx.beginPath(); ctx.arc(-3,-3,10,0,Math.PI*2); ctx.fill(); // highlight
+      // Dizzy face
+      ctx.fillStyle='#111';
+      ctx.beginPath(); ctx.arc(-5,-2,3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(5,-2,3,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#111'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,4,5,0,Math.PI); ctx.stroke(); // smile
+      // x eyes when near bottom
+      // Dizzy X eyes
+      ctx.strokeStyle='#111'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(-7,-4); ctx.lineTo(-3,0); ctx.moveTo(-3,-4); ctx.lineTo(-7,0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3,-4); ctx.lineTo(7,0); ctx.moveTo(7,-4); ctx.lineTo(3,0); ctx.stroke();
+      // Shadow on ground (gets bigger as it falls)
+      const shadowY = GY - m.y;
+      ctx.save(); ctx.globalAlpha=0.3*(1-shadowY/H);
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.ellipse(0, bounce+16, 12*(1-shadowY/H/2), 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+      break;
+    }
+    // 🐪 CAMEL MISSILE — a camel riding the missile (absurd)
+    case 'camel': {
+      ctx.rotate(Math.PI/2);
+      const wob = Math.sin(T*0.007)*2;
+      // Missile body — sand colored
+      ctx.fillStyle='#8B6914'; ctx.fillRect(-7,-18,14,30);
+      ctx.fillStyle='#aa8520'; ctx.beginPath(); ctx.moveTo(-7,-18); ctx.lineTo(0,-26); ctx.lineTo(7,-18); ctx.fill();
+      // Camel on top (side view)
+      // Body
+      ctx.fillStyle='#c8a050'; ctx.fillRect(-10,-38+wob,20,12);
+      // Two humps!
+      ctx.fillStyle='#b8903a';
+      ctx.beginPath(); ctx.arc(-5,-40+wob,6,Math.PI,0); ctx.fill();
+      ctx.beginPath(); ctx.arc(5,-40+wob,5,Math.PI,0); ctx.fill();
+      // Head and neck
+      ctx.fillStyle='#c8a050'; ctx.fillRect(8,-44+wob,4,14);
+      ctx.fillRect(5,-46+wob,8,6); // head
+      // Eye
+      ctx.fillStyle='#111'; ctx.fillRect(11,-44+wob,2,2);
+      // Legs
+      ctx.fillStyle='#b8903a';
+      ctx.fillRect(-8,-27+wob,3,8);
+      ctx.fillRect(-3,-27+wob,3,8);
+      ctx.fillRect(2,-27+wob,3,8);
+      ctx.fillRect(7,-27+wob,3,8);
+      // "Why am I on a missile?!" speech
+      if(Math.floor(T/600)%2===0){
+        ctx.save(); ctx.fillStyle='rgba(255,255,240,.95)';
+        ctx.beginPath(); ctx.roundRect(-30,-60+wob,60,14,3); ctx.fill();
+        ctx.fillStyle='#333'; ctx.font='bold 6px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText('למה אני פה?!',0,-53+wob);
+        ctx.restore();
+      }
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-5,12); ctx.lineTo(0,12+Math.random()*10); ctx.lineTo(5,12); ctx.fill();
+      break;
+    }
+    // 💣 GRANDMA — an old lady in a rocking chair on a missile
+    case 'grandma': {
+      ctx.rotate(Math.PI/2);
+      const rock = Math.sin(T*0.012)*4;
+      // Missile — pink (she painted it)
+      ctx.fillStyle='#cc4488'; ctx.fillRect(-6,-16,12,28);
+      ctx.fillStyle='#ee66aa'; ctx.beginPath(); ctx.moveTo(-6,-16); ctx.lineTo(0,-24); ctx.lineTo(6,-16); ctx.fill();
+      // Rocking chair base
+      ctx.fillStyle='#8B4513';
+      ctx.beginPath(); ctx.arc(0,-28+rock,8,Math.PI,.1); ctx.stroke(); // rocker curve
+      ctx.fillRect(-7,-38+rock,14,10); // chair seat
+      ctx.fillRect(-7,-46+rock,2,10); // chair back left
+      ctx.fillRect(5,-46+rock,2,10);  // chair back right
+      ctx.fillRect(-9,-32+rock,2,6); ctx.fillRect(7,-32+rock,2,6); // front legs
+      // Grandma
+      ctx.fillStyle='#555'; ctx.fillRect(-4,-54+rock,8,8); // body/coat
+      ctx.fillStyle='#d4a090'; ctx.fillRect(-3,-60+rock,6,6); // face
+      ctx.fillStyle='#ddd'; ctx.fillRect(-4,-62+rock,8,3); // white hair bun
+      ctx.fillRect(-3,-64+rock,6,2);
+      // Knitting needles
+      ctx.strokeStyle='#aaa'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(5,-56+rock); ctx.lineTo(16,-48+rock); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7,-56+rock); ctx.lineTo(18,-46+rock); ctx.stroke();
+      // Knitting!
+      ctx.fillStyle='#ff88cc'; ctx.fillRect(9,-55+rock,8,8);
+      // Speech bubble
+      if(Math.floor(T/500)%2===0){
+        ctx.save(); ctx.fillStyle='rgba(255,255,240,.95)';
+        ctx.beginPath(); ctx.roundRect(-28,-78+rock,56,14,3); ctx.fill();
+        ctx.fillStyle='#333'; ctx.font='bold 6px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(Math.floor(T/2000)%2===0?'חמודי שלי...':'הוא אמר להגיע',0,-71+rock);
+        ctx.restore();
+      }
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-4,12); ctx.lineTo(0,12+Math.random()*8); ctx.lineTo(4,12); ctx.fill();
+      break;
+    }
+    case 'nuke':
+      ctx.rotate(Math.PI/2);
+      const gr=ctx.createRadialGradient(0,0,4,0,0,28);
+      gr.addColorStop(0,'rgba(255,80,0,.5)'); gr.addColorStop(1,'transparent');
+      ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(0,0,28,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#880000'; ctx.fillRect(-9,-22,18,34);
+      ctx.fillStyle='#cc1100'; ctx.beginPath(); ctx.moveTo(-9,-22); ctx.lineTo(0,-32); ctx.lineTo(9,-22); ctx.fill();
+      for(let i=0;i<3;i++){ ctx.fillStyle=i%2===0?'rgba(255,200,0,.4)':'transparent'; ctx.fillRect(-9,-6+i*9,18,8); }
+      ctx.fillStyle='#ffcc00'; ctx.font='bold 12px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('☢',0,-16);
+      ctx.fillStyle=flm(); ctx.beginPath(); ctx.moveTo(-7,12); ctx.lineTo(0,12+Math.random()*14); ctx.lineTo(7,12); ctx.fill();
+      break;
+  }
+  ctx.restore();
+  // HP bar
+  if(m.maxHp>1){
+    const hpOffset = m.type==='iranian' ? 88 : 26;
+    const bw=30, bx=m.x-15, by2=m.y-hpOffset;
+    ctx.fillStyle='#111'; ctx.fillRect(bx-1,by2-1,bw+2,7);
+    const r=m.hp/m.maxHp;
+    ctx.fillStyle=r>.6?'#00ee44':r>.3?'#ffaa00':'#ff2200';
+    ctx.fillRect(bx,by2,r*bw,5);
+  }
+  // Smiley label
+  if(m.type==='smiley'){
+    ctx.save(); ctx.fillStyle='#ffff44'; ctx.font='bold 7px "Press Start 2P"';
+    ctx.textAlign='center'; ctx.shadowBlur=8; ctx.shadowColor='#ffff00';
+    ctx.fillText('+ חיים!',m.x,m.y-26); ctx.restore();
+  }
+  // Iranian missile label
+  if(m.type==='iranian'){
+    ctx.save(); ctx.fillStyle='#44ff44'; ctx.font='bold 6px "Press Start 2P"';
+    ctx.textAlign='center'; ctx.shadowBlur=6; ctx.shadowColor='#00ff00';
+    ctx.fillText('4 פגיעות!',m.x,m.y-90); ctx.restore();
+  }
+  // Iranian label
+  if(m.type==='iranian'){
+    ctx.save(); ctx.fillStyle='#44ff44'; ctx.font='bold 6px "Press Start 2P"';
+    ctx.textAlign='center'; ctx.shadowBlur=6; ctx.shadowColor='#00ff00';
+    ctx.fillText('4 פגיעות!',m.x,m.y-82); ctx.restore();
+  }
+}
+
+// ===== POWERUP DROP =====
+function drawPowerupDrop(p){
+  const onG = p.y >= GY-22;
+  const bob = onG ? Math.sin(Date.now()*.006)*5 : 0;
+  const dy = p.y+bob;
+  ctx.save(); ctx.globalAlpha=Math.min(1,p.life/40);
+  ctx.shadowBlur=22; ctx.shadowColor=puColor(p.type);
+  ctx.fillStyle='rgba(0,0,0,.7)'; ctx.beginPath(); ctx.arc(p.x,dy,18,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=puColor(p.type); ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(p.x,dy,18,0,Math.PI*2); ctx.stroke();
+  ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(puIcon(p.type),p.x,dy);
+  if(onG){
+    const ab=Math.sin(Date.now()*.01)*5;
+    ctx.fillStyle=puColor(p.type); ctx.font='bold 14px monospace'; ctx.textAlign='center';
+    ctx.fillText('\u25BC',p.x,dy-28+ab);
+  }
+  ctx.restore();
+}
+function puIcon(t){ return {shield:'🛡️',double:'🎯',freeze:'❄️',rapid:'🔥',bomb:'💣',matkhal:'🎖️',laser:'⚡',slow:'🐢'}[t]||'⭐'; }
+function puColor(t){ return {shield:'#00aaff',double:'#ffaa00',freeze:'#aaffff',rapid:'#ff5500',bomb:'#ff0000',matkhal:'#ffd700',laser:'#ff00ff',slow:'#88aaff'}[t]||'#fff'; }
+
+// ===== SCORE POPUPS =====
+function drawPopups(){
+  G.pops.forEach(p=>{
+    ctx.save(); ctx.globalAlpha=p.life/p.max;
+    ctx.font='bold '+(p.big?15:10)+'px "Press Start 2P"';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.strokeStyle='#000'; ctx.lineWidth=2;
+    ctx.strokeText(p.txt,p.x,p.y);
+    ctx.fillStyle=p.col||'#ffff44'; ctx.fillText(p.txt,p.x,p.y);
+    ctx.restore();
+    p.y-=1.1; p.life--;
+  });
+  G.pops=G.pops.filter(p=>p.life>0);
+}
+function pop(x,y,txt,col,big){ G.pops.push({x,y,txt,col:col||'#ffff44',big:!!big,life:60,max:60}); }
+
+// ===== BACKGROUND =====
+function drawBg(){
+  const sky=ctx.createLinearGradient(0,0,0,GY);
+  sky.addColorStop(0,'#010510'); sky.addColorStop(.6,'#030d1a'); sky.addColorStop(1,'#061508');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,GY);
+  G.stars.forEach(s=>{ ctx.fillStyle='rgba(255,255,255,'+s.b+')'; ctx.fillRect(s.x,s.y,s.sz,s.sz); });
+  ctx.save(); ctx.fillStyle='rgba(255,255,200,.12)'; ctx.beginPath(); ctx.arc(680,55,32,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,200,.18)'; ctx.beginPath(); ctx.arc(680,55,20,0,Math.PI*2); ctx.fill(); ctx.restore();
+  [[20,55,35],[80,80,28],[130,45,40],[200,70,32],[270,60,45],[360,85,25],[420,55,38],[500,70,42],[590,50,30],[650,75,36],[720,45,44],[770,65,25]].forEach(([bx,bh,bw])=>{
+    ctx.fillStyle='#050f04'; ctx.fillRect(bx,GY-bh,bw,bh);
+    for(let wy=GY-bh+6;wy<GY-4;wy+=10) for(let wx=bx+4;wx<bx+bw-4;wx+=8)
+      if(Math.random()>.6){ ctx.fillStyle='rgba(255,255,120,'+(0.05+Math.random()*.1)+')'; ctx.fillRect(wx,wy,4,5); }
+  });
+}
+function drawGround(){
+  ctx.fillStyle='#121f06'; ctx.fillRect(0,GY,W,H-GY);
+  for(let i=0;i<W;i+=4){ ctx.fillStyle=i%8===0?'#1e3508':'#162804'; ctx.fillRect(i,GY,4,4); }
+  ctx.fillStyle='#0d1a05'; ctx.fillRect(0,GY+4,W,H-GY-4);
+}
+
+// ===== EXPLOSIONS =====
+function addExp(x,y,r,hue,au){
+  G.exps.push({x,y,r,hue:hue||20,life:40,max:40});
+  for(let i=0;i<12;i++){
+    const a=Math.random()*Math.PI*2,sp=1+Math.random()*4;
+    G.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,life:35+Math.random()*20,max:55,col:'hsl('+(30+(hue||0)+Math.random()*30|0)+',100%,65%)'});
+  }
+  if(au==='big') snd('bigexplode');
+  else if(au!==false) snd('explode');
+}
+function drawExps(){
+  G.exps.forEach(e=>{
+    const p=e.life/e.max, r=e.r*(1.05-p*.05);
+    ctx.save(); ctx.globalAlpha=p;
+    ctx.strokeStyle='hsl('+(30+e.hue)+',100%,70%)'; ctx.lineWidth=2+p*3;
+    ctx.shadowBlur=12; ctx.shadowColor='hsl('+(30+e.hue)+',100%,60%)';
+    ctx.beginPath(); ctx.arc(e.x,e.y,r*(1-p*.4),0,Math.PI*2); ctx.stroke();
+    const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+    g.addColorStop(0,'hsla('+(50+e.hue)+',100%,90%,'+(p*.85)+')');
+    g.addColorStop(.4,'hsla('+(25+e.hue)+',100%,60%,'+(p*.5)+')');
+    g.addColorStop(1,'transparent');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,Math.PI*2); ctx.fill();
+    ctx.restore(); e.life--;
+  });
+  G.exps=G.exps.filter(e=>e.life>0);
+}
+
+// ===== MISSILES LOGIC =====
+const WAVE_MSGS = {
+  2:'💜 טיל מהיר!',
+  3:'🟠 קלסטר + ⚡ זיגזג + 😊 סמיילי!',
+  4:'💗 מתפצל + 💥 פצצה מתפצלת!',
+  5:'🫥 סטלת + 🪖 חייל אירני!',
+  6:'🪞 מראה מקפץ + 🟢 טנק שריוני!',
+  7:'☢️ גרעיני עוקב! כל הטילים!'
+};
+
+function makeMissile(type){
+  const x=35+Math.random()*(W-70);
+  const spd=(1.0+Math.random()*0.9)*G.dm*DCFG.spdMult;
+  const m={x,y:-25,type,hp:1,maxHp:1,speed:spd,vx:0,frozen:false,
+           splitDone:false,splitOnHit:false,
+           amp:0,zspd:0,baseX:x,bAngle:0,isSplitbomb:false};
+  switch(type){
+    case 'fast':    m.speed*=2.8; break;
+    case 'cluster': m.hp=3; m.maxHp=3; m.speed*=.75; break;
+    case 'zigzag':  m.amp=(30+G.wave*8)+Math.random()*40; m.zspd=.04+Math.random()*.03+G.wave*.003; break;
+    case 'splitter': m.hp=1; m.splitOnHit=true; break;
+    case 'stealth': m.speed*=1.3; break;
+    case 'mirror':
+      m.vx=(Math.random()<.5?1:-1)*(2+Math.random()*3)*G.dm;
+      m.speed*=.9; break;
+    case 'tank': { const th=5+Math.floor(G.wave/3); m.hp=th; m.maxHp=th; m.speed*=.55; break; }
+    case 'smiley':  m.hp=1; m.speed*=.6; break;
+    case 'splitbomb': m.hp=2; m.maxHp=2; m.speed*=.7; m.isSplitbomb=true; break;
+    case 'iranian': m.hp=4; m.maxHp=4; m.amp=22+Math.random()*28; m.zspd=.06+Math.random()*.025; m.speed*=.9; break;  // 4HP now!
+    case 'drone':   m.speed*=0.8; m.vx=(Math.random()<.5?1:-1)*(1.5+Math.random()); break; // glides sideways
+    case 'bouncy':  m.speed*=1.4; break; // fast + bouncy
+    case 'camel':   m.hp=2; m.maxHp=2; m.speed*=0.7; m.amp=15+Math.random()*20; m.zspd=.03; break;
+    case 'grandma': m.hp=1; m.speed*=0.4; break; // slow but sneaky
+    case 'drone':   m.speed*=0.75; m.vx=(Math.random()<.5?1:-1)*(1.5+Math.random()); break;
+    case 'bouncy':  m.speed*=1.5; break;
+    case 'camel':   m.hp=2; m.maxHp=2; m.speed*=0.65; m.amp=18+Math.random()*20; m.zspd=.03; break;
+    case 'grandma': m.hp=1; m.speed*=0.35; break;
+    case 'nuke':    m.hp=4; m.maxHp=4; m.speed*=.65; break;
+  }
+  return m;
+}
+
+function spawnMissile(){
+  const w=G.wave;
+  // Smiley always possible!
+  if(Math.random()<.06){ G.missiles.push(makeMissile('smiley')); return; }
+  // Wave 6+: occasional barrage — 4 missiles in a horizontal line
+  if(w>=6 && Math.random()<0.12){
+    for(let i=0;i<4;i++){
+      const bm=makeMissile('basic');
+      bm.x = 80 + i*(W-160)/3;
+      bm.y = -20 - i*15;  // staggered heights
+      G.missiles.push(bm);
+    }
+    pop(W/2, 60, '📡 סאלבו!', '#ff4400', true);
+    return;
+  }
+  // Wave 4+: iranian sometimes fires in pairs
+  if(w>=4 && Math.random()<0.15){
+    const m1=makeMissile('iranian'); const m2=makeMissile('iranian');
+    m1.x=W/2-60; m2.x=W/2+60;
+    G.missiles.push(m1,m2);
+    return;
+  }
+  const pool=['basic','basic'];
+  if(w>=2) pool.push('fast','fast','fast');
+  if(w>=2) pool.push('cluster','zigzag','splitter','splitbomb');
+  if(w>=2) pool.push('bouncy','drone');
+  if(w>=3) pool.push('stealth','iranian','iranian','iranian','iranian');
+  if(w>=3) pool.push('camel','grandma');
+  if(w>=4) pool.push('mirror','tank');
+  if(w>=5) pool.push('nuke','nuke');
+  G.missiles.push(makeMissile(pool[Math.floor(Math.random()*pool.length)]));
+}
+
+function spawnShards(m, count, spread){
+  for(let i=0;i<count;i++){
+    const ang=(Math.PI/2)+(i-(count-1)/2)*spread;
+    const c=makeMissile('fast');
+    c.x=m.x; c.y=m.y;
+    c.speed=m.speed*.8; c.vx=Math.cos(ang)*c.speed*.7;
+    c.speed=Math.abs(Math.sin(ang))*c.speed||c.speed*.5;
+    c.splitDone=true; c.splitOnHit=false;
+    G.missiles.push(c);
+  }
+}
+
+// ===== POWERUPS =====
+function dropPU(x,y){
+  if(Math.random()>.55) return;
+  const types=['shield','double','freeze','rapid','shield','rapid','slow'];
+  if(G.wave>=3) types.push('laser');
+  if(G.wave>=4) types.push('bomb','matkhal');
+  G.pus.push({x,y,vy:1.5,type:types[Math.floor(Math.random()*types.length)],life:600});
+}
+
+function activatePU(type){
+  const s=G.sol;
+  const msgs={shield:'🛡️ מגן!',double:'🎯 ירי כפול!',freeze:'❄️ הקפאה!',rapid:'🔥 ירי מהיר!',bomb:'💣 פצצה!',
+              matkhal:'🎖️ מטכ"ל! הכל מתפוצץ!',laser:'⚡ לייזר!',slow:'🐢 האטה!'};
+  switch(type){
+    case 'shield': s.shield=600; break;
+    case 'double': s.double=480; break;
+    case 'freeze': s.freeze=360; snd('freeze'); break;
+    case 'rapid':  s.rapid=540; break;
+    case 'bomb':
+      G.missiles.forEach(m=>{ addExp(m.x,m.y,55,25,false); const pts=60*G.combo; G.score+=pts; pop(m.x,m.y,'+'+pts,'#ff8800'); });
+      G.missiles=[]; addExp(W/2,H/3,200,10,'big'); snd('bomb'); break;
+    case 'matkhal':
+      // ✨ MATKHAL: dramatic chain explosion of EVERY missile on screen
+      // Each explodes 80ms apart in a cascade
+      const toKill=[...G.missiles]; G.missiles=[];
+      toKill.forEach((m,i)=>{
+        setTimeout(()=>{
+          addExp(m.x,m.y,70,Math.random()*60|0,'big');
+          const pts=150*G.combo; G.score+=pts;
+          pop(m.x,m.y,'+'+pts,'#ffd700',true);
+        }, i*80);
+      });
+      // Big shockwave from center
+      setTimeout(()=>{ addExp(W/2,H/2,300,50,'big'); },toKill.length*80);
+      s.matkhal=600; // 10 sec of auto-kill — anything that spawns dies instantly
+      snd('bomb'); break;
+    case 'laser':
+      s.laser=480; // 8 sec laser beam — kills everything in vertical column
+      snd('powerup'); break;
+    case 'slow':
+      s.slow=480; // 8 sec slow-mo missiles
+      snd('freeze'); break;
+  }
+  if(!['bomb','freeze','matkhal','slow'].includes(type)) snd('powerup');
+  showMsg(msgs[type]);
+  pop(s.x+20,GY-60,msgs[type],puColor(type),true);
+}
+
+// ===== FIRE =====
+function fire(){
+  const s=G.sol, cd=s.rapid>0?5:14;
+  if(s.cd>0) return; s.cd=cd;
+  const bx=s.x+17;
+  G.bullets.push({x:bx,y:GY-42,spd:11,dbl:s.double>0});
+  if(s.double>0){
+    G.bullets.push({x:bx-10,y:GY-38,spd:11,dbl:true});
+    G.bullets.push({x:bx+10,y:GY-38,spd:11,dbl:true});
+  }
+  snd('shoot');
+}
+
+function showMsg(txt){ G.msg=txt; G.msgT=150; }
+
+// ===== START =====
+// Difficulty presets
+const DIFF = {
+  easy:   { lives:7, spdMult:0.65, spawnBase:180, spawnMin:35, dmScale:0.10, cntScale:0.35, extraVolley:false, label:'🟢 קל',   color:'#44ff88' },
+  normal: { lives:5, spdMult:1.00, spawnBase:150, spawnMin:22, dmScale:0.16, cntScale:0.50, extraVolley:true,  label:'🟡 בינוני',color:'#ffff44' },
+  hard:   { lives:3, spdMult:1.35, spawnBase:120, spawnMin:16, dmScale:0.22, cntScale:0.70, extraVolley:true,  label:'🟠 קשה',  color:'#ff8800' },
+  insane: { lives:1, spdMult:1.80, spawnBase:90,  spawnMin:10, dmScale:0.30, cntScale:1.00, extraVolley:true,  label:'🔴 מטורף',color:'#ff2222' },
+};
+let DCFG = DIFF.normal; // current difficulty config
+
+function startGame(diff){
+  initAC();
+  DCFG = DIFF[diff] || DIFF.normal;
+  document.getElementById('ov').style.display='none';
+  if(isTouchDevice()) document.getElementById('mctl').classList.add('show');
+  resizeCanvas();
+  G={
+    score:0, lives:DCFG.lives, wave:1, fc:0, gameOver:false,
+    wT:0, dm:1, killed:0,
+    msg:'', msgT:0, combo:1, comboT:0,
+    diff: diff||'normal',
+    sol:{x:W/2-17,w:34,spd:4.5,frm:0,frmT:0,hf:0,shield:0,double:0,freeze:0,rapid:0,cd:0,matkhal:0,laser:0,slow:0},
+    bullets:[], missiles:[], exps:[], pus:[], parts:[], pops:[],
+    stars:Array.from({length:140},()=>({x:Math.random()*W,y:Math.random()*(GY-20),sz:Math.random()<.08?2:1,b:.2+Math.random()*.8}))
+  };
+  showMsg('🚨 גל 1 - ' + DCFG.label + ' 🚨');
+  if(raf) cancelAnimationFrame(raf);
+  loop();
+}
+
+// ===== UPDATE =====
+function update(){
+  const s=G.sol; G.fc++;
+  let mv=false;
+  if(keys['ArrowLeft']||keys['a']){ s.x-=s.spd; if(s.x<0)s.x=0; mv=true; }
+  if(keys['ArrowRight']||keys['d']){ s.x+=s.spd; if(s.x>W-s.w)s.x=W-s.w; mv=true; }
+  if(keys[' ']||keys['shoot']) fire();
+  if(s.cd>0) s.cd--;
+  if(s.hf>0) s.hf-=.04;
+  if(mv){ s.frmT++; if(s.frmT>7){s.frm=(s.frm+1)%2;s.frmT=0;} } else s.frm=0;
+  ['shield','double','freeze','rapid','matkhal','laser','slow'].forEach(k=>{ if(s[k]>0) s[k]--; });
+  if(G.comboT>0){ G.comboT--; if(G.comboT===0) G.combo=1; }
+
+  // Bullets
+  G.bullets=G.bullets.filter(b=>{ b.y-=b.spd; return b.y>-20; });
+
+  // Spawn — aggressive scaling
+  const sr=Math.max(DCFG.spawnMin, DCFG.spawnBase - G.wave*11);
+  G.wT++;
+  if(G.wT>=sr){
+    G.wT=0;
+    const cnt = 1 + Math.floor(G.wave*DCFG.cntScale);
+    for(let i=0;i<cnt;i++) spawnMissile();
+  }
+  // Extra surprise volleys (difficulty dependent)
+  if(DCFG.extraVolley && G.fc % Math.max(80, 280 - G.wave*18) === 0){
+    const extra = 1 + Math.floor(G.wave/3);
+    for(let i=0;i<extra;i++) spawnMissile();
+    if(G.wave>=5) pop(W/2, 80, '⚠️ מתקפה!', '#ff4400', true);
+  }
+
+  // Matkhal: auto-kill one missile every 8 frames
+  if(s.matkhal>0 && G.fc%8===0 && G.missiles.length>0){
+    const mk=G.missiles[0];
+    addExp(mk.x,mk.y,50,45,false); G.score+=80*G.combo; pop(mk.x,mk.y,'+80','#ffd700'); G.missiles.shift();
+  }
+  G.missiles=G.missiles.filter(m=>{
+    if(m.frozen){ if(s.freeze<=0) m.frozen=false; return true; }
+    const spMult = s.slow>0 ? 0.3 : 1;
+    m.y+=m.speed*spMult;
+    if(m.vx) m.x+=m.vx*spMult;
+    if(m.amp) m.x=m.baseX+Math.sin(G.fc*m.zspd)*m.amp;
+    // Mirror bounce off walls
+    if(m.type==='mirror'){
+      if(m.x<=12||m.x>=W-12){ m.vx*=-1; m.x=Math.max(12,Math.min(W-12,m.x)); }
+      m.bAngle=Math.atan2(m.vx,m.speed);
+    }
+    // Nuke homes in
+    if(m.type==='nuke'){ const dx=s.x+17-m.x; m.x+=dx*(0.012+G.wave*0.002); }
+    // Laser: destroy anything in player's column
+    if(s.laser>0 && Math.abs(m.x-(s.x+17))<20){
+      addExp(m.x,m.y,35,300,false);
+      const pts=30*G.combo; G.score+=pts; pop(m.x,m.y,'+'+pts,'#ff00ff');
+      return false;
+    }
+    // Hit ground
+    if(m.y>GY){
+      addExp(m.x,GY,(m.type==='fast'||m.splitDone)?40:65,20,'big');
+      G.combo=1; G.comboT=0; G.lives--; s.hf=1; snd('hit');
+      if(G.lives<=0){ endGame(); return false; }
+      return false;
+    }
+    // Shield deflect
+    if(s.shield>0){
+      const dx=m.x-(s.x+17), dy=m.y-(GY-22);
+      if(Math.sqrt(dx*dx+dy*dy)<38){ addExp(m.x,m.y,32,120,false); pop(m.x,m.y,'חסום!','#00ccff'); return false; }
+    }
+    // Bullet collision
+    let dead=false;
+    G.bullets=G.bullets.filter(b=>{
+      if(dead) return true;
+      const dx=b.x-m.x, dy=b.y-m.y;
+      const hr=m.type==='tank'?26:m.type==='nuke'?24:18;
+      if(Math.sqrt(dx*dx+dy*dy)<hr){
+        m.hp--;
+        if(m.hp<=0){
+          // SMILEY: give a life (no cap!)
+          if(m.type==='smiley'){
+            G.lives++;
+            addExp(m.x,m.y,55,60,false); snd('life');
+            pop(m.x,m.y,'❤ +1 חיים!','#ffff44',true);
+            showMsg('😊 +1 חיים! יפה!');
+            dead=true; return false;
+          }
+          // SPLITBOMB: first hit explodes into 5 shards
+          if(m.isSplitbomb&&!m.splitDone){
+            m.splitDone=true;
+            addExp(m.x,m.y,45,15,false); snd('explode');
+            pop(m.x,m.y,'💥 x5 רסיסים!','#ff8800',true);
+            for(let i=0;i<5;i++){
+              const ang=(i/5)*Math.PI*2-Math.PI/2;
+              const sh=makeMissile('fast');
+              sh.x=m.x; sh.y=m.y;
+              sh.vx=Math.cos(ang)*3.5;
+              sh.speed=Math.abs(Math.sin(ang))*2.5+1;
+              sh.splitDone=true; sh.splitOnHit=false;
+              G.missiles.push(sh);
+            }
+            dead=true; return false;
+          }
+          // SPLITTER: on-hit splits to 3
+          if(m.splitOnHit&&!m.splitDone){
+            m.splitDone=true;
+            addExp(m.x,m.y,30,60,false); snd('explode');
+            spawnShards(m,3,.6);
+            pop(m.x,m.y,'מתפצל x3','#ff88cc');
+            dead=true; return false;
+          }
+          // CLUSTER: on death splits to 3
+          if(m.type==='cluster'){ spawnShards(m,3,.5); pop(m.x,m.y,'מתפצל x3','#ff8800'); }
+          // Standard kill
+          addExp(m.x,m.y,40+m.maxHp*10,20,false); snd('explode');
+          dropPU(m.x,m.y);
+          const pts_table={basic:10,fast:20,cluster:40,zigzag:30,splitter:35,stealth:50,mirror:45,tank:80,nuke:120,smiley:0,splitbomb:60,iranian:55,drone:35,bouncy:25,camel:40,grandma:15};
+          const base=pts_table[m.type]||10;
+          G.combo=Math.min(G.combo+1,10); G.comboT=280;
+          const pts=base*Math.ceil(G.wave/2)*G.combo;
+          G.score+=pts; G.killed++;
+          const sfx=G.combo>1?' x'+G.combo+'!':'';
+          pop(m.x,m.y,'+'+pts+sfx,G.combo>=5?'#ff8800':G.combo>=2?'#ffff44':'#eee',G.combo>=3);
+          if(G.combo>=2) snd('combo');
+          dead=true; return false;
+        } else {
+          addExp(m.x,m.y,18,10,false);
+          pop(m.x,m.y,m.hp+'HP','#ff8800');
+          return false;
+        }
+      }
+      return true;
+    });
+    return !dead;
+  });
+
+  // Powerup drops: fall to ground
+  G.pus=G.pus.filter(p=>{
+    p.life--;
+    if(p.life<=0) return false;
+    if(p.y<GY-20){ p.vy+=.25; p.y+=p.vy; if(p.y>=GY-20){p.y=GY-20;p.vy=0;} }
+    const dx=s.x+17-p.x, dy=(GY-18)-p.y;
+    if(Math.abs(dx)<50&&Math.abs(dy)<40){ activatePU(p.type); return false; }
+    return true;
+  });
+
+  // Particles
+  G.parts=G.parts.filter(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=.12; p.life--; return p.life>0; });
+
+  // Wave progression
+  if(G.killed>=G.wave*7+4){  // fewer kills needed = faster wave transitions
+    G.wave++; G.killed=0;
+    G.dm=1+G.wave*DCFG.dmScale;
+    snd('wave');
+    showMsg(WAVE_MSGS[G.wave]||'⚠️ גל '+G.wave+'!');
+    if(G.wave%5===0){
+      const g=['shield','double','rapid'];
+      activatePU(g[Math.floor(Math.random()*g.length)]);
+      pop(W/2,H/2,'🏆 בונוס גל '+G.wave+'!','#ffff00',true);
+    }
+  }
+  if(G.msgT>0) G.msgT--;
+
+  // HUD update
+  document.getElementById('sc').textContent=G.score;
+  const dl=document.getElementById('diff-lbl');
+  if(dl && DCFG) dl.textContent=DCFG.label;
+  document.getElementById('mc').textContent=G.missiles.length;
+  document.getElementById('wv').textContent=G.wave;
+  document.getElementById('cb').textContent=G.combo>1?'x'+G.combo+' 🔥':'x1';
+  // Lives: show all hearts
+  const lEl=document.getElementById('lv');
+  lEl.textContent='❤'.repeat(Math.max(0,G.lives));
+  // Powerup bar
+  [['shield',s.shield],['double',s.double],['freeze',s.freeze],['rapid',s.rapid],['laser',s.laser],['slow',s.slow],['matkhal',s.matkhal]].forEach(([k,v])=>{
+    document.getElementById('ps-'+k).classList.toggle('on',v>0);
+    document.getElementById('t-'+k).textContent=v>0?Math.ceil(v/60)+'ש':'--';
+  });
+}
+
+// ===== DRAW =====
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawBg(); drawGround();
+  // Touch zone hints (mobile only)
+  if(isTouchDevice()){
+    ctx.save(); ctx.globalAlpha=0.07;
+    ctx.fillStyle='#00ff88';
+    ctx.fillRect(0,0,W/3,H);       // left zone
+    ctx.fillRect(W*2/3,0,W/3,H);   // right zone
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha=0.12; ctx.fillStyle='#ffffff';
+    ctx.font='bold 22px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('◀',W/6,H/2);
+    ctx.fillText('▶',W*5/6,H/2);
+    ctx.fillText('🔥',W/2,H/2);
+    ctx.restore();
+  }
+  // Particles
+  G.parts.forEach(p=>{ ctx.save(); ctx.globalAlpha=p.life/p.max; ctx.fillStyle=p.col; ctx.fillRect(p.x-1.5,p.y-1.5,3,3); ctx.restore(); });
+  G.pus.forEach(drawPowerupDrop);
+  drawSoldier(G.sol.x,G.sol.shield>0,G.sol.frm,G.sol.hf);
+  // Bullets
+  G.bullets.forEach(b=>{
+    ctx.save();
+    ctx.fillStyle=b.dbl?'#00ffff':'#ffff00';
+    ctx.shadowBlur=b.dbl?9:5; ctx.shadowColor=b.dbl?'#00ffff':'#ffaa00';
+    ctx.fillRect(b.x-2,b.y-7,4,14); ctx.restore();
+  });
+  G.missiles.forEach(drawMissile);
+  drawExps(); drawPopups();
+  // Freeze tint
+  if(G.sol.freeze>0){ ctx.save(); ctx.globalAlpha=.07; ctx.fillStyle='#aaffff'; ctx.fillRect(0,0,W,H); ctx.restore(); }
+  if(G.sol.slow>0){ ctx.save(); ctx.globalAlpha=.06; ctx.fillStyle='#8888ff'; ctx.fillRect(0,0,W,H); ctx.restore(); }
+  if(G.sol.laser>0){
+    const lx=G.sol.x+17, pulse=0.5+Math.abs(Math.sin(Date.now()*.02))*.5;
+    ctx.save(); ctx.globalAlpha=pulse*.8;
+    ctx.strokeStyle='#ff00ff'; ctx.lineWidth=6; ctx.shadowBlur=30; ctx.shadowColor='#ff00ff';
+    ctx.beginPath(); ctx.moveTo(lx,GY-44); ctx.lineTo(lx,0); ctx.stroke();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(lx,GY-44); ctx.lineTo(lx,0); ctx.stroke();
+    ctx.restore();
+  }
+  if(G.sol.matkhal>0){
+    const lx=G.sol.x+17, p2=0.3+Math.abs(Math.sin(Date.now()*.015))*.4;
+    ctx.save(); ctx.globalAlpha=p2;
+    ctx.strokeStyle='#ffd700'; ctx.lineWidth=3; ctx.shadowBlur=25; ctx.shadowColor='#ffd700';
+    ctx.beginPath(); ctx.arc(lx,GY-25,42,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  // Slow tint — everything looks like honey
+  if(G.sol.slow>0){ ctx.save(); ctx.globalAlpha=.06; ctx.fillStyle='#8888ff'; ctx.fillRect(0,0,W,H); ctx.restore(); }
+  // Laser beam from player upward
+  if(G.sol.laser>0){
+    const lx=G.sol.x+17;
+    const pulse=0.5+Math.abs(Math.sin(Date.now()*.02))*.5;
+    ctx.save();
+    ctx.globalAlpha=pulse*.8;
+    ctx.strokeStyle='#ff00ff'; ctx.lineWidth=6; ctx.shadowBlur=30; ctx.shadowColor='#ff00ff';
+    ctx.beginPath(); ctx.moveTo(lx,GY-44); ctx.lineTo(lx,0); ctx.stroke();
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(lx,GY-44); ctx.lineTo(lx,0); ctx.stroke();
+    ctx.restore();
+  }
+  // Matkhal golden aura around player
+  if(G.sol.matkhal>0){
+    const lx=G.sol.x+17;
+    const pulse2=0.3+Math.abs(Math.sin(Date.now()*.015))*.4;
+    ctx.save(); ctx.globalAlpha=pulse2;
+    ctx.strokeStyle='#ffd700'; ctx.lineWidth=3; ctx.shadowBlur=25; ctx.shadowColor='#ffd700';
+    ctx.beginPath(); ctx.arc(lx, GY-25, 42, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  // Danger flash when screen is full of missiles
+  if(G.missiles.length>=10){
+    const pulse=Math.abs(Math.sin(Date.now()*.008));
+    ctx.save(); ctx.globalAlpha=pulse*.08; ctx.fillStyle='#ff0000'; ctx.fillRect(0,0,W,H); ctx.restore();
+    ctx.save(); ctx.globalAlpha=pulse*.6;
+    ctx.strokeStyle='#ff2200'; ctx.lineWidth=4;
+    ctx.strokeRect(2,2,W-4,H-4); ctx.restore();
+  }
+  // Combo
+  if(G.combo>1){
+    const a=Math.min(1,G.comboT/60);
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.font='bold 10px "Press Start 2P"'; ctx.textAlign='left';
+    ctx.fillStyle=G.combo>=6?'#ff4400':G.combo>=3?'#ff8800':'#ffff44';
+    ctx.shadowBlur=10; ctx.shadowColor=ctx.fillStyle;
+    ctx.fillText('🔥 COMBO x'+G.combo,10,20);
+    ctx.restore();
+  }
+  // Muzzle flash
+  if(G.sol.cd>9){ ctx.save(); ctx.globalAlpha=.55; ctx.fillStyle='#ffffa0'; ctx.beginPath(); ctx.arc(G.sol.x+17,GY-45,5,0,Math.PI*2); ctx.fill(); ctx.restore(); }
+  // Wave message
+  if(G.msgT>0){
+    const a=Math.min(1,G.msgT/25);
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(W/2-240,H/2-28,480,56);
+    ctx.strokeStyle='#00ff88'; ctx.lineWidth=2; ctx.strokeRect(W/2-240,H/2-28,480,56);
+    ctx.fillStyle='#00ff88'; ctx.font='13px "Press Start 2P"';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.shadowBlur=12; ctx.shadowColor='#00ff88';
+    ctx.fillText(G.msg,W/2,H/2); ctx.restore();
+  }
+}
+
+function endGame(){
+  G.gameOver=true; cancelAnimationFrame(raf);
+  const ov=document.getElementById('ov'); ov.style.display='flex';
+  const st=G.score>800?'⭐⭐⭐':G.score>300?'⭐⭐':'⭐';
+  const savedDiff=G.diff||'normal';
+  const dc=DCFG;
+  ov.innerHTML=`<h1>🚨 המשחק נגמר 🚨</h1>
+    <p>${st}<br><br>ניקוד: <span style="color:#ffff44">${G.score}</span><br>
+    גל: <span style="color:#ff8800">${G.wave}</span> | קומבו: x${G.combo}<br>
+    רמה: <span style="color:${dc.color}">${dc.label}</span></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px">
+      <button class="dbtn" style="border-color:${dc.color};color:${dc.color}" onclick="startGame('${savedDiff}')">▶ שחק שוב</button>
+      <button class="dbtn" style="border-color:#aaa;color:#aaa" onclick="backToMenu()">⬅ בחר רמה</button>
+    </div>`;
+}
+function backToMenu(){
+  const ov=document.getElementById('ov');
+  ov.style.display='flex';
+  ov.innerHTML=origOV;
+}
+
+// Save overlay HTML so we can go back to difficulty screen
+let origOV = '';
+function loop(){ if(G.gameOver) return; update(); draw(); raf=requestAnimationFrame(loop); }
+
+// Input
+// Store original overlay HTML on first load
+window.addEventListener('load',()=>{ origOV = document.getElementById('ov').innerHTML; });
+document.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if(e.key===' ') e.preventDefault();
+  // Cheat: N = next wave, B = spawn all special types at once
+  if(e.key==='n'||e.key==='N'){
+    if(G&&G.wave){ G.wave=Math.min(G.wave+1,10); G.killed=0; showMsg('⏭️ גל '+G.wave+'!'); }
+  }
+  if(e.key==='b'||e.key==='B'){
+    if(G&&G.missiles){
+      ['iranian','splitbomb','splitter','smiley','cluster','tank','nuke','mirror','stealth'].forEach(t=>{
+        const m=makeMissile(t); m.x=50+Math.random()*(W-100); m.y=50+Math.random()*80;
+        G.missiles.push(m);
+      });
+      showMsg('🎯 כל הטילים!');
+    }
+  }
+  initAC();
+});
+document.addEventListener('keyup',e=>{ keys[e.key]=false; });
+
+canvas.addEventListener('mousedown',e=>{
+  initAC(); keys['shoot']=true;
+  const rect=canvas.getBoundingClientRect(), cx=(e.clientX-rect.left)*(W/rect.width);
+  if(G.sol){ if(cx<G.sol.x+10) keys['ArrowLeft']=true; else keys['ArrowRight']=true; }
+});
+canvas.addEventListener('mouseup',()=>{ keys['shoot']=false; keys['ArrowLeft']=false; keys['ArrowRight']=false; });
+canvas.addEventListener('mousemove',e=>{
+  if(!keys['shoot']) return;
+  const rect=canvas.getBoundingClientRect(), cx=(e.clientX-rect.left)*(W/rect.width);
+  if(G.sol){
+    if(cx<G.sol.x+8){ keys['ArrowLeft']=true; keys['ArrowRight']=false; }
+    else if(cx>G.sol.x+28){ keys['ArrowRight']=true; keys['ArrowLeft']=false; }
+    else{ keys['ArrowLeft']=false; keys['ArrowRight']=false; }
+  }
+});
+
+// Touch on canvas: left third = move left, right third = move right, middle = shoot
+canvas.addEventListener('touchstart',e=>{
+  initAC(); e.preventDefault();
+  Array.from(e.changedTouches).forEach(t=>{
+    const rect=canvas.getBoundingClientRect();
+    const cx=(t.clientX-rect.left)/rect.width;
+    if(cx<0.33) keys['ArrowLeft']=true;
+    else if(cx>0.67) keys['ArrowRight']=true;
+    else keys['shoot']=true;
+  });
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  // Reset movement keys first
+  keys['ArrowLeft']=false; keys['ArrowRight']=false;
+  Array.from(e.changedTouches).forEach(t=>{
+    const rect=canvas.getBoundingClientRect();
+    const cx=(t.clientX-rect.left)/rect.width;
+    if(cx<0.33) keys['ArrowLeft']=true;
+    else if(cx>0.67) keys['ArrowRight']=true;
+  });
+},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  e.preventDefault();
+  if(e.touches.length===0){
+    keys['ArrowLeft']=false; keys['ArrowRight']=false; keys['shoot']=false;
+  }
+},{passive:false});
+</script>
+</body>
+</html>
